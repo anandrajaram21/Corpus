@@ -7,7 +7,7 @@
 Track mutual funds and stocks, XIRR, SIPs and how close each goal is, in rupees.<br>
 Live NAVs from MFAPI and Yahoo Finance. Your data stays in your own database.
 
-[![CI](https://github.com/anandrajaram21/corpus/actions/workflows/ci.yml/badge.svg)](https://github.com/anandrajaram21/corpus/actions/workflows/ci.yml)
+[![CI](https://github.com/anandrajaram21/Corpus/actions/workflows/ci.yml/badge.svg)](https://github.com/anandrajaram21/Corpus/actions/workflows/ci.yml)
 [![Next.js 16](https://img.shields.io/badge/Next.js-16-black?logo=next.js)](https://nextjs.org)
 [![Bun](https://img.shields.io/badge/Bun-1.4-f9f1e1?logo=bun&logoColor=black)](https://bun.sh)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
@@ -37,7 +37,7 @@ Live NAVs from MFAPI and Yahoo Finance. Your data stays in your own database.
 Requires [Bun](https://bun.sh) 1.4+ and a Google OAuth client.
 
 ```sh
-git clone https://github.com/anandrajaram21/corpus.git
+git clone https://github.com/anandrajaram21/Corpus.git
 cd corpus
 bun install
 cp .env.example .env
