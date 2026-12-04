@@ -10,7 +10,8 @@ import {
 import { investmentTypes } from "@/lib/investments";
 
 /**
- * Multi-project schema prefix helper
+ * App table prefix. Kept as `finmaxxing_` after the rename to Corpus:
+ * production data lives in these tables, so do not change it.
  */
 const createTable = sqliteTableCreator((name) => `finmaxxing_${name}`);
 

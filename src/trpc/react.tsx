@@ -4,7 +4,7 @@ import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { httpBatchStreamLink, loggerLink } from "@trpc/client";
 import { createTRPCReact } from "@trpc/react-query";
 import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
-import { useState } from "react";
+import { useState, type ComponentType } from "react";
 import SuperJSON from "superjson";
 
 import type { AppRouter } from "@/server/api/root";
@@ -71,4 +71,21 @@ function getBaseUrl() {
   if (typeof window !== "undefined") return window.location.origin;
   if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
   return `http://localhost:${process.env.PORT ?? 3000}`;
+}
+
+/**
+ * Wraps a component in the tRPC provider. Used by the lazily loaded form
+ * modules so react-query and the tRPC client are only downloaded when a
+ * form is opened, not on every page load.
+ */
+export function withTRPC<P extends object>(Component: ComponentType<P>) {
+  function WithTRPC(props: P) {
+    return (
+      <TRPCReactProvider>
+        <Component {...props} />
+      </TRPCReactProvider>
+    );
+  }
+  WithTRPC.displayName = `withTRPC(${Component.displayName ?? Component.name})`;
+  return WithTRPC;
 }

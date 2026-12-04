@@ -8,11 +8,10 @@ import { Button } from "@/components/ui/button";
 export function DataBackupActions() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<string | null>(null);
-  const [isExporting, setIsExporting] = useState(false);
-  const [isImporting, setIsImporting] = useState(false);
+  const [busy, setBusy] = useState<"export" | "import" | null>(null);
 
   async function exportData() {
-    setIsExporting(true);
+    setBusy("export");
     setStatus(null);
 
     try {
@@ -26,11 +25,11 @@ export function DataBackupActions() {
       link.download = getBackupFilename(response);
       link.click();
       URL.revokeObjectURL(url);
-      setStatus("Exported JSON backup.");
+      setStatus("Backup downloaded.");
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Export failed.");
     } finally {
-      setIsExporting(false);
+      setBusy(null);
     }
   }
 
@@ -38,14 +37,14 @@ export function DataBackupActions() {
     if (!file) return;
 
     const confirmed = window.confirm(
-      "Importing this backup will replace your current finance data. Continue?",
+      "Importing this backup replaces all of your current goals, investments, transactions and allocations. Continue?",
     );
     if (!confirmed) {
       if (fileInputRef.current) fileInputRef.current.value = "";
       return;
     }
 
-    setIsImporting(true);
+    setBusy("import");
     setStatus(null);
 
     try {
@@ -56,16 +55,20 @@ export function DataBackupActions() {
         method: "POST",
       });
       const result = (await response.json()) as { error?: string };
-      if (!response.ok) {
-        throw new Error(result.error ?? "Import failed.");
-      }
+      if (!response.ok) throw new Error(result.error ?? "Import failed.");
 
-      setStatus("Imported backup.");
+      setStatus("Backup imported.");
       window.location.reload();
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Import failed.");
+      setStatus(
+        error instanceof SyntaxError
+          ? "That file is not valid JSON."
+          : error instanceof Error
+            ? error.message
+            : "Import failed.",
+      );
     } finally {
-      setIsImporting(false);
+      setBusy(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
   }
@@ -74,35 +77,38 @@ export function DataBackupActions() {
     <div className="space-y-2">
       <div className="grid grid-cols-2 gap-2">
         <Button
-          className="w-full"
-          disabled={isExporting || isImporting}
+          disabled={busy !== null}
           onClick={exportData}
+          size="sm"
           type="button"
           variant="outline"
         >
-          <DownloadSimpleIcon className="size-4" weight="bold" />
-          {isExporting ? "Exporting" : "Export"}
+          <DownloadSimpleIcon />
+          {busy === "export" ? "Exporting" : "Export"}
         </Button>
         <Button
-          className="w-full"
-          disabled={isExporting || isImporting}
+          disabled={busy !== null}
           onClick={() => fileInputRef.current?.click()}
+          size="sm"
           type="button"
           variant="outline"
         >
-          <UploadSimpleIcon className="size-4" weight="bold" />
-          {isImporting ? "Importing" : "Import"}
+          <UploadSimpleIcon />
+          {busy === "import" ? "Importing" : "Import"}
         </Button>
       </div>
       <input
         accept="application/json,.json"
+        aria-label="Import backup file"
         className="hidden"
         onChange={(event) => void importData(event.target.files?.[0])}
         ref={fileInputRef}
         type="file"
       />
       {status ? (
-        <p className="text-muted-foreground text-xs">{status}</p>
+        <p aria-live="polite" className="text-muted-foreground px-1 text-xs">
+          {status}
+        </p>
       ) : null}
     </div>
   );
@@ -113,5 +119,5 @@ function getBackupFilename(response: Response) {
   const filename = contentDisposition?.match(/filename="(?<filename>[^"]+)"/)
     ?.groups?.filename;
 
-  return filename ?? "finmaxxing-backup.json";
+  return filename ?? "corpus-backup.json";
 }

@@ -3,61 +3,41 @@ import {
   ArrowRightIcon,
   ArrowsSplitIcon,
   ChartLineUpIcon,
-  CurrencyInrIcon,
-  ReceiptIcon,
+  LockKeyIcon,
   ShieldCheckIcon,
   TargetIcon,
-  TrendUpIcon,
 } from "@phosphor-icons/react/ssr";
 
-import { Button } from "@/components/ui/button";
 import { AuthAction } from "@/app/_components/auth-action";
+import { Brand } from "@/app/_components/brand";
+import { ProgressBar } from "@/app/_components/progress-bar";
 import { ThemeToggle } from "@/app/_components/theme-toggle";
+import { Button } from "@/components/ui/button";
+import { siteConfig } from "@/config/site";
 import { getSession } from "@/server/better-auth/server";
 
-const quickLinks = [
+const features = [
   {
-    href: "/dashboard",
-    icon: TrendUpIcon,
-    label: "Dashboard",
-    meta: "Overview, health, flow",
-  },
-  {
-    href: "/goals",
-    icon: TargetIcon,
-    label: "Goals",
-    meta: "Corpus, dates, progress",
-  },
-  {
-    href: "/investments",
+    body: "Mutual funds via MFAPI scheme codes, stocks and ETFs via Yahoo Finance. Current value, gain and XIRR per holding.",
     icon: ChartLineUpIcon,
-    label: "Investments",
-    meta: "Funds, tickers, SIPs",
+    title: "Live portfolio",
   },
   {
-    href: "/transactions",
-    icon: ReceiptIcon,
-    label: "Transactions",
-    meta: "Buys, sells, NAVs",
+    body: "Targets in today's money, grown with your inflation assumption, with the monthly SIP each goal needs.",
+    icon: TargetIcon,
+    title: "Goal planning",
   },
   {
-    href: "/allocations",
+    body: "Split every investment across goals and see exactly how much of each goal is already funded.",
     icon: ArrowsSplitIcon,
-    label: "Allocations",
-    meta: "Goal mapping",
+    title: "Allocations",
   },
 ];
 
-const metrics = [
-  { label: "Goal runway", value: "14y", tone: "text-emerald-600" },
-  { label: "Monthly SIP", value: "82k", tone: "text-cyan-700" },
-  { label: "Mapped", value: "94%", tone: "text-violet-600" },
-];
-
-const allocationRows = [
-  { label: "Retirement", value: "64%", width: "w-[64%]", color: "bg-teal-500" },
-  { label: "Home", value: "22%", width: "w-[22%]", color: "bg-indigo-500" },
-  { label: "Reserve", value: "14%", width: "w-[14%]", color: "bg-amber-500" },
+const exampleGoals = [
+  { name: "Retirement", progress: 0.32, saved: "₹48.2L", year: 2048 },
+  { name: "Home down payment", progress: 0.58, saved: "₹23.1L", year: 2031 },
+  { name: "Child education", progress: 0.21, saved: "₹6.4L", year: 2038 },
 ];
 
 type HomePageProps = {
@@ -65,182 +45,139 @@ type HomePageProps = {
 };
 
 export default async function HomePage({ searchParams }: HomePageProps) {
-  const session = await getSession();
-  const params = await searchParams;
+  const [session, params] = await Promise.all([getSession(), searchParams]);
+  const signedIn = Boolean(session);
   const authRequired = params.auth === "required";
 
   return (
-    <main className="bg-background text-foreground min-h-screen overflow-hidden">
-      <div className="relative min-h-screen">
-        <div className="absolute inset-x-0 top-0 h-72 bg-[linear-gradient(180deg,oklch(0.945_0.035_184),transparent)] dark:bg-[linear-gradient(180deg,oklch(0.27_0.035_204),transparent)]" />
-        <div className="relative mx-auto flex min-h-screen w-full max-w-7xl flex-col px-4 sm:px-6 lg:px-8">
-          <header className="flex items-center justify-between gap-4 border-b py-4">
-            <Link href="/" className="flex min-w-0 items-center gap-3">
-              <span className="bg-primary text-primary-foreground flex size-9 shrink-0 items-center justify-center rounded-sm">
-                <CurrencyInrIcon className="size-5" weight="bold" />
-              </span>
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-semibold tracking-wide">
-                  Finmaxxing
-                </span>
-                <span className="text-muted-foreground block truncate text-xs">
-                  Portfolio workspace
-                </span>
-              </span>
-            </Link>
-            <div className="flex items-center gap-2">
-              <ThemeToggle />
-              <AuthAction signedIn={Boolean(session)} />
-              <Button asChild className="hidden sm:inline-flex">
+    <div className="bg-background text-foreground relative min-h-dvh overflow-hidden">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[480px] bg-[radial-gradient(60%_60%_at_50%_0%,oklch(0.9_0.06_185/0.55),transparent)] dark:bg-[radial-gradient(60%_60%_at_50%_0%,oklch(0.35_0.06_190/0.45),transparent)]"
+      />
+      <div className="relative mx-auto flex min-h-dvh w-full max-w-6xl flex-col px-4 sm:px-6 lg:px-8">
+        <header className="flex h-16 items-center justify-between gap-4">
+          <Brand />
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            {signedIn ? (
+              <Button asChild size="sm">
                 <Link href="/dashboard">
-                  Open overview
-                  <ArrowRightIcon className="size-4" weight="bold" />
+                  Open dashboard
+                  <ArrowRightIcon />
                 </Link>
               </Button>
-            </div>
-          </header>
+            ) : (
+              <AuthAction signedIn={false} size="sm" />
+            )}
+          </div>
+        </header>
 
-          {authRequired ? (
-            <div className="border-border bg-card/90 mt-4 flex flex-col gap-3 border px-4 py-3 shadow-[0_12px_36px_oklch(0_0_0/0.06)] sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex min-w-0 items-start gap-3">
-                <span className="flex size-8 shrink-0 items-center justify-center bg-amber-500/10 text-amber-700 dark:text-amber-300">
-                  <ShieldCheckIcon className="size-4" weight="bold" />
-                </span>
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold">
-                    Sign in required for that page
-                  </p>
-                  <p className="text-muted-foreground mt-1 text-xs">
-                    Your dashboard and portfolio workspace are private.
-                  </p>
-                </div>
+        {authRequired && !signedIn ? (
+          <div
+            className="bg-card mt-2 flex flex-col gap-3 rounded-xl border p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between"
+            role="status"
+          >
+            <div className="flex items-start gap-3">
+              <LockKeyIcon className="text-primary mt-0.5 size-5 shrink-0" />
+              <div>
+                <p className="text-sm font-medium">Sign in to continue</p>
+                <p className="text-muted-foreground text-sm">
+                  Your portfolio is private to your account.
+                </p>
               </div>
-              <AuthAction className="w-full sm:w-auto" signedIn={false} />
             </div>
-          ) : null}
+            <AuthAction signedIn={false} />
+          </div>
+        ) : null}
 
-          <section className="grid flex-1 items-center gap-10 py-10 lg:grid-cols-[minmax(0,0.92fr)_minmax(420px,1.08fr)] lg:py-14">
-            <div className="max-w-3xl">
-              <div className="text-muted-foreground flex items-center gap-2 text-xs font-medium tracking-wider uppercase">
-                <ShieldCheckIcon className="size-4" weight="bold" />
-                Private finance tracker
-              </div>
-              <h1 className="mt-5 max-w-2xl text-4xl font-semibold tracking-normal text-balance sm:text-5xl lg:text-6xl">
-                See every goal, SIP, and allocation in one calm view.
-              </h1>
-              <p className="text-muted-foreground mt-5 max-w-xl text-sm leading-7 sm:text-base">
-                Plan long-term targets, track investment activity, and keep
-                portfolio flows aligned with the life you are funding.
-              </p>
-              <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+        <main className="grid flex-1 items-center gap-12 py-12 lg:grid-cols-[1.05fr_0.95fr] lg:py-20">
+          <section>
+            <p className="text-primary flex items-center gap-2 text-sm font-medium">
+              <ShieldCheckIcon className="size-4" weight="bold" />
+              Private by default
+            </p>
+            <h1 className="mt-4 max-w-xl text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
+              Every goal, SIP and holding in one calm view.
+            </h1>
+            <p className="text-muted-foreground mt-5 max-w-lg text-base leading-7">
+              {siteConfig.name} tracks your mutual funds and stocks, computes
+              XIRR, and shows how close each goal is, in rupees, with Indian
+              number formatting.
+            </p>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              {signedIn ? (
                 <Button asChild size="lg">
                   <Link href="/dashboard">
                     Open dashboard
-                    <ArrowRightIcon className="size-4" weight="bold" />
+                    <ArrowRightIcon />
                   </Link>
                 </Button>
-                <Button asChild size="lg" variant="outline">
-                  <Link href="/goals">
-                    Start with goals
-                    <TargetIcon className="size-4" weight="bold" />
-                  </Link>
-                </Button>
-              </div>
-            </div>
-
-            <div className="border-border bg-card/85 text-card-foreground shadow-[0_24px_80px_oklch(0_0_0/0.12)] backdrop-blur">
-              <div className="flex items-center justify-between border-b px-4 py-3">
-                <div>
-                  <p className="text-sm font-semibold">Portfolio snapshot</p>
-                  <p className="text-muted-foreground mt-1 text-xs">
-                    Current plan
-                  </p>
-                </div>
-                <div className="bg-primary/10 text-primary flex items-center gap-1 px-2 py-1 text-xs font-medium">
-                  <TrendUpIcon className="size-3.5" weight="bold" />
-                  On track
-                </div>
-              </div>
-
-              <div className="bg-border grid gap-px border-b sm:grid-cols-3">
-                {metrics.map((metric) => (
-                  <div key={metric.label} className="bg-card px-4 py-4">
-                    <p className="text-muted-foreground text-xs">
-                      {metric.label}
-                    </p>
-                    <p
-                      className={`mt-2 text-3xl font-semibold tracking-normal ${metric.tone}`}
-                    >
-                      {metric.value}
-                    </p>
-                  </div>
-                ))}
-              </div>
-
-              <div className="grid gap-6 p-4 lg:grid-cols-[1fr_0.82fr]">
-                <div className="space-y-4">
-                  <div className="flex items-end justify-between gap-4">
-                    <div>
-                      <p className="text-sm font-semibold">Goal funding</p>
-                      <p className="text-muted-foreground mt-1 text-xs">
-                        Allocation by monthly flow
-                      </p>
-                    </div>
-                    <p className="text-2xl font-semibold tracking-normal">
-                      INR 82k
-                    </p>
-                  </div>
-
-                  <div className="space-y-3">
-                    {allocationRows.map((row) => (
-                      <div key={row.label}>
-                        <div className="mb-1.5 flex items-center justify-between text-xs">
-                          <span>{row.label}</span>
-                          <span className="text-muted-foreground">
-                            {row.value}
-                          </span>
-                        </div>
-                        <div className="bg-muted h-2 overflow-hidden">
-                          <div className={`${row.color} h-full ${row.width}`} />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <nav className="grid gap-2">
-                  {quickLinks.map((item) => {
-                    const Icon = item.icon;
-
-                    return (
-                      <Link
-                        className="border-border hover:bg-muted/70 group flex items-center justify-between gap-3 border px-3 py-3 transition"
-                        href={item.href}
-                        key={item.href}
-                      >
-                        <span className="flex min-w-0 items-center gap-3">
-                          <span className="bg-muted flex size-9 shrink-0 items-center justify-center">
-                            <Icon className="size-4" weight="bold" />
-                          </span>
-                          <span className="min-w-0">
-                            <span className="block truncate text-sm font-medium">
-                              {item.label}
-                            </span>
-                            <span className="text-muted-foreground block truncate text-xs">
-                              {item.meta}
-                            </span>
-                          </span>
-                        </span>
-                        <ArrowRightIcon className="text-muted-foreground group-hover:text-foreground size-4 transition group-hover:translate-x-0.5" />
-                      </Link>
-                    );
-                  })}
-                </nav>
-              </div>
+              ) : (
+                <AuthAction signedIn={false} size="lg" />
+              )}
             </div>
           </section>
-        </div>
+
+          <section
+            aria-label="Example dashboard"
+            className="bg-card rounded-2xl border p-5 shadow-xl shadow-black/5 sm:p-6"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-muted-foreground text-sm">Portfolio value</p>
+                <p className="num mt-1 text-3xl font-semibold tracking-tight">
+                  ₹78.4L
+                </p>
+                <p className="num text-positive mt-1 text-sm font-medium">
+                  +₹14.9L (+23.5%)
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="text-muted-foreground text-sm">XIRR</p>
+                <p className="num text-positive mt-1 text-xl font-semibold">
+                  +13.2%
+                </p>
+              </div>
+            </div>
+            <div className="mt-6 space-y-4">
+              {exampleGoals.map((goal) => (
+                <div className="grid gap-1.5" key={goal.name}>
+                  <div className="flex justify-between text-sm">
+                    <span className="font-medium">
+                      {goal.name}
+                      <span className="text-muted-foreground ml-2 text-xs font-normal">
+                        {goal.year}
+                      </span>
+                    </span>
+                    <span className="num text-muted-foreground">
+                      {goal.saved}
+                    </span>
+                  </div>
+                  <ProgressBar label={goal.name} value={goal.progress} />
+                </div>
+              ))}
+            </div>
+            <p className="text-muted-foreground mt-6 text-xs">Example data</p>
+          </section>
+        </main>
+
+        <section className="grid gap-4 pb-16 md:grid-cols-3">
+          {features.map((feature) => {
+            const FeatureIcon = feature.icon;
+
+            return (
+              <div className="rounded-xl border p-5" key={feature.title}>
+                <FeatureIcon className="text-primary size-5" weight="bold" />
+                <h2 className="mt-3 text-sm font-semibold">{feature.title}</h2>
+                <p className="text-muted-foreground mt-1 text-sm leading-6">
+                  {feature.body}
+                </p>
+              </div>
+            );
+          })}
+        </section>
       </div>
-    </main>
+    </div>
   );
 }
