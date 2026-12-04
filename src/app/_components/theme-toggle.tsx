@@ -1,60 +1,37 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { MoonIcon, SunIcon } from "@phosphor-icons/react";
 
 import { Button } from "@/components/ui/button";
 
-type Theme = "light" | "dark";
-
 const storageKey = "finmaxxing-theme";
 
-function getStoredTheme(): Theme | null {
-  const storedTheme = window.localStorage.getItem(storageKey);
-  return storedTheme === "light" || storedTheme === "dark" ? storedTheme : null;
-}
-
-function getSystemTheme(): Theme {
-  return window.matchMedia("(prefers-color-scheme: dark)").matches
-    ? "dark"
-    : "light";
-}
-
-function applyTheme(theme: Theme) {
-  document.documentElement.classList.toggle("dark", theme === "dark");
-  document.documentElement.style.colorScheme = theme;
+function toggleTheme() {
+  const nextTheme = document.documentElement.classList.contains("dark")
+    ? "light"
+    : "dark";
+  document.documentElement.classList.toggle("dark", nextTheme === "dark");
+  document.documentElement.style.colorScheme = nextTheme;
+  try {
+    window.localStorage.setItem(storageKey, nextTheme);
+  } catch {
+    // Storage can be unavailable (private mode); the toggle still works.
+  }
 }
 
 export function ThemeToggle() {
-  const [theme, setTheme] = useState<Theme | null>(null);
-  const activeTheme = theme ?? "light";
-  const nextTheme = activeTheme === "dark" ? "light" : "dark";
-  const isDark = activeTheme === "dark";
-
-  useEffect(() => {
-    const initialTheme = getStoredTheme() ?? getSystemTheme();
-    setTheme(initialTheme);
-    applyTheme(initialTheme);
-  }, []);
-
   return (
     <Button
-      aria-label={`Switch to ${nextTheme} mode`}
-      onClick={() => {
-        setTheme(nextTheme);
-        window.localStorage.setItem(storageKey, nextTheme);
-        applyTheme(nextTheme);
-      }}
-      title={`Switch to ${nextTheme} mode`}
+      aria-label="Toggle color theme"
+      onClick={toggleTheme}
+      title="Toggle color theme"
       type="button"
       variant="outline"
     >
-      {isDark ? (
-        <MoonIcon className="size-4" weight="bold" />
-      ) : (
-        <SunIcon className="size-4" weight="bold" />
-      )}
-      {isDark ? "Dark" : "Light"}
+      <SunIcon className="size-4 dark:hidden" weight="bold" />
+      <MoonIcon className="hidden size-4 dark:block" weight="bold" />
+      <span className="dark:hidden">Light</span>
+      <span className="hidden dark:inline">Dark</span>
     </Button>
   );
 }

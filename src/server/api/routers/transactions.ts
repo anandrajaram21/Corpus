@@ -3,7 +3,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { createTRPCRouter, protectedProcedure } from "@/server/api/trpc";
-import { type db as database } from "@/server/db";
+import type { db as database } from "@/server/db";
 import { investments, transactions } from "@/server/db/schema";
 
 const idInput = z.object({

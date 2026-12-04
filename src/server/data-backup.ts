@@ -11,7 +11,7 @@ import {
   transactions,
 } from "@/server/db/schema";
 
-const backupDate = z.string().datetime();
+const backupDate = z.iso.datetime();
 
 const nullableBackupDate = backupDate.nullable();
 

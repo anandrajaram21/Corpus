@@ -43,10 +43,6 @@ export function TransactionCreateDialog({
     const parsed = Number(investmentId);
     return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
   }, [investmentId]);
-  const selectedInvestment = useMemo(
-    () => investmentOptions.find((option) => option.value === investmentId),
-    [investmentId, investmentOptions],
-  );
 
   const parsedDate = useMemo(
     () => parseDate(transactionDate),
@@ -88,15 +84,15 @@ export function TransactionCreateDialog({
     return () => document.removeEventListener("keydown", closeOnEscape);
   }, [createTransaction.isPending, isOpen]);
 
-  useEffect(() => {
-    if (!isOpen || !investmentId) return;
-
+  function selectInvestment(value: string) {
+    setInvestmentId(value);
+    const option = investmentOptions.find((item) => item.value === value);
     setNav(
-      typeof selectedInvestment?.currentNav === "number"
-        ? formatNumberInput(selectedInvestment.currentNav)
+      typeof option?.currentNav === "number"
+        ? formatNumberInput(option.currentNav)
         : "",
     );
-  }, [investmentId, isOpen, selectedInvestment?.currentNav]);
+  }
 
   function resetForm() {
     setInvestmentId("");
@@ -195,7 +191,7 @@ export function TransactionCreateDialog({
               <SelectField
                 disabled={investmentOptions.length === 0}
                 label="Investment"
-                onChange={setInvestmentId}
+                onChange={selectInvestment}
                 options={investmentOptions}
                 placeholder={
                   investmentOptions.length > 0

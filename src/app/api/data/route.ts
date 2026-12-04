@@ -1,6 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
-import { ZodError } from "zod";
+import { z, ZodError } from "zod";
 
 import { exportFinanceBackup, importFinanceBackup } from "@/server/data-backup";
 import { auth } from "@/server/better-auth";
@@ -45,7 +45,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error: "The selected file is not a valid Finmaxxing backup.",
-          issues: error.flatten(),
+          issues: z.flattenError(error),
         },
         { status: 400 },
       );

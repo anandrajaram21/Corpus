@@ -1,17 +1,13 @@
-import { FlatCompat } from "@eslint/eslintrc";
+import nextVitals from "eslint-config-next/core-web-vitals";
 import tseslint from "typescript-eslint";
-// @ts-ignore -- no types for this plugin
+// @ts-expect-error -- no types for this plugin
 import drizzle from "eslint-plugin-drizzle";
-
-const compat = new FlatCompat({
-  baseDirectory: import.meta.dirname,
-});
 
 export default tseslint.config(
   {
-    ignores: [".next", "next-env.d.ts"],
+    ignores: [".next", "next-env.d.ts", "coverage"],
   },
-  ...compat.extends("next/core-web-vitals"),
+  ...nextVitals,
   {
     files: ["**/*.ts", "**/*.tsx"],
     plugins: {
@@ -33,6 +29,7 @@ export default tseslint.config(
         "warn",
         { argsIgnorePattern: "^_" },
       ],
+      "@typescript-eslint/no-import-type-side-effects": "error",
       "@typescript-eslint/require-await": "off",
       "@typescript-eslint/no-misused-promises": [
         "error",
@@ -40,11 +37,11 @@ export default tseslint.config(
       ],
       "drizzle/enforce-delete-with-where": [
         "error",
-        { drizzleObjectName: ["db", "ctx.db"] },
+        { drizzleObjectName: ["db", "ctx.db", "tx"] },
       ],
       "drizzle/enforce-update-with-where": [
         "error",
-        { drizzleObjectName: ["db", "ctx.db"] },
+        { drizzleObjectName: ["db", "ctx.db", "tx"] },
       ],
     },
   },
