@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Dummy values: the build never talks to Google or the database.
+      SKIP_ENV_VALIDATION: "1"
+      BETTER_AUTH_URL: http://localhost:3000
+      BETTER_AUTH_SECRET: ci-dummy-secret
+      BETTER_AUTH_GOOGLE_CLIENT_ID: ci-dummy-client-id
+      BETTER_AUTH_GOOGLE_CLIENT_SECRET: ci-dummy-client-secret
+      DATABASE_URL: file:./ci.sqlite
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: bun install --frozen-lockfile
+      - name: Lint, typecheck and test
+        run: bun run check
+      - name: Format
+        run: bun run format:check
+      - name: Build
+        run: bun run build

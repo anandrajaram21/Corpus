@@ -10,6 +10,10 @@
 
 # database
 /prisma/db.sqlite
+*.sqlite
+*.sqlite-journal
+*.sqlite-shm
+*.sqlite-wal
 /prisma/db.sqlite-journal
 db.sqlite
 /drizzle/

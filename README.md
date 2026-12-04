@@ -1,191 +1,109 @@
-# Finmaxxing
+<div align="center">
 
-Finmaxxing is a private portfolio and goal tracking app built with Next.js,
-Better Auth, tRPC, Drizzle, and SQLite/libSQL.
+# Corpus
 
-The app uses Google sign-in and stores finance data per user. The database
-schema is defined in code at `src/server/db/schema.ts`.
+**Private portfolio and goal tracking for Indian investors.**
 
-## Tech Stack
+Track mutual funds and stocks, XIRR, SIPs and how close each goal is, in rupees.<br>
+Live NAVs from MFAPI and Yahoo Finance. Your data stays in your own database.
 
-- Next.js App Router
-- React
-- tRPC
-- Better Auth
-- Drizzle ORM
-- SQLite/libSQL
-- Bun
+[![CI](https://github.com/anandrajaram21/corpus/actions/workflows/ci.yml/badge.svg)](https://github.com/anandrajaram21/corpus/actions/workflows/ci.yml)
+[![Next.js 16](https://img.shields.io/badge/Next.js-16-black?logo=next.js)](https://nextjs.org)
+[![Bun](https://img.shields.io/badge/Bun-1.4-f9f1e1?logo=bun&logoColor=black)](https://bun.sh)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-## Local Setup
+<img src="docs/screenshots/dashboard-dark.png" alt="Corpus dashboard: portfolio value, XIRR, monthly investments, holdings and goal progress" width="900">
 
-Install dependencies:
+</div>
 
-```bash
+---
+
+## ✨ Features
+
+- 📈 **Live portfolio**: mutual funds via [MFAPI](https://www.mfapi.in) scheme codes, stocks and ETFs via Yahoo Finance (NSE `.NS` and BSE `.BO` are tried automatically). Current value, gain and XIRR per holding and overall.
+- 🎯 **Goals**: targets in today's money, grown with your inflation assumption, with the monthly SIP each goal needs and whether you are on track.
+- 🔀 **Allocations**: split every investment across goals; goal progress is the allocated share of each holding's current value.
+- 🧾 **Ledger**: buys and sells with amount, NAV and units (units are calculated from amount / NAV).
+- ₹ **Indian formatting**: `₹12,34,567` grouping and compact `₹4.2L` / `₹1.2Cr` values, with the exact amount on hover.
+- 💾 **Backups**: export everything as JSON and import it back (replaces your data).
+- 🌗 Light and dark mode, works on phones.
+
+| Investments | Goals |
+| --- | --- |
+| <img src="docs/screenshots/investments-light.png" alt="Investments table with gain, XIRR and expanded details"> | <img src="docs/screenshots/goals-light.png" alt="Goals with inflation-adjusted targets, progress and SIP needed"> |
+
+## 🚀 Quick start
+
+Requires [Bun](https://bun.sh) 1.4+ and a Google OAuth client.
+
+```sh
+git clone https://github.com/anandrajaram21/corpus.git
+cd corpus
 bun install
-```
-
-Create your local environment file:
-
-```bash
 cp .env.example .env
 ```
 
-Fill in the values in `.env`:
+Fill in `.env`:
 
-```bash
-BETTER_AUTH_URL="http://localhost:3000"
-BETTER_AUTH_SECRET="your-local-secret"
-BETTER_AUTH_GOOGLE_CLIENT_ID="your-google-client-id"
-BETTER_AUTH_GOOGLE_CLIENT_SECRET="your-google-client-secret"
-DATABASE_AUTH_TOKEN=""
-DATABASE_URL="file:./db.sqlite"
-```
+| Variable | Value |
+| --- | --- |
+| `BETTER_AUTH_URL` | `http://localhost:3000` locally, your site URL in production |
+| `BETTER_AUTH_SECRET` | a random string, e.g. `openssl rand -base64 32` (required in production) |
+| `BETTER_AUTH_GOOGLE_CLIENT_ID` / `_SECRET` | from Google Cloud Console → APIs & Services → Credentials → OAuth client ID (Web application) |
+| `DATABASE_URL` | `file:./db.sqlite` for local SQLite, or `libsql://…` for Turso |
+| `DATABASE_AUTH_TOKEN` | Turso token; leave empty for local SQLite |
 
-For local Google OAuth, configure this redirect URI in Google Cloud Console:
+Add this **Authorized redirect URI** to the Google OAuth client (one per environment):
 
 ```text
 http://localhost:3000/api/auth/callback/google
 ```
 
-Apply the schema to your local database:
+Create the tables and start the app:
 
-```bash
-bun run db:push
+```sh
+bun run db:push   # applies src/server/db/schema.ts to DATABASE_URL
+bun run dev       # http://localhost:3000
 ```
 
-Start the development server:
+Then follow the in-app **Guide**: set assumptions → add goals → add investments → record transactions → allocate.
 
-```bash
-bun run dev
-```
+## ☁️ Deploy to Vercel
 
-Open:
+1. Import the repo in Vercel. Bun is detected from `bun.lock`; no build settings are needed.
+2. Add the environment variables above. Use a hosted libSQL database such as [Turso](https://turso.tech) (`DATABASE_URL=libsql://…` plus `DATABASE_AUTH_TOKEN`), since the serverless filesystem is not persistent.
+3. Set `BETTER_AUTH_URL` to the production URL and add `https://<your-domain>/api/auth/callback/google` as a redirect URI in Google Cloud.
+4. Apply the schema to the production database from your machine: `DATABASE_URL=… DATABASE_AUTH_TOKEN=… bun run db:push`.
 
-```text
-http://localhost:3000
-```
+Quotes are cached in the Next.js data cache (MFAPI NAVs for 30 minutes, Yahoo prices for 5 minutes), so page loads don't wait on the quote APIs.
 
-## Database Workflow
+## 🗂️ Project structure
 
-The schema source of truth is:
+| Path | What it holds |
+| --- | --- |
+| [`src/app/(app)/`](src/app/(app)) | Signed-in pages (dashboard, investments, transactions, goals, allocations, assumptions, guide), shared layout, loading and error states |
+| [`src/app/page.tsx`](src/app/page.tsx) | Public landing and sign-in page |
+| [`src/app/_components/`](src/app/_components) | App shell, navigation, stat cards, tables and the create/edit forms (`forms/`) |
+| [`src/app/api/`](src/app/api) | Better Auth handler, tRPC endpoint, JSON backup export/import (`/api/data`) |
+| [`src/components/ui/`](src/components/ui) | shadcn/ui primitives |
+| [`src/lib/`](src/lib) | Pure, unit-tested logic: XIRR and goal math (`portfolio.ts`), INR formatting (`format.ts`), quote sources (`quote-sources.ts`), backup format (`backup.ts`) |
+| [`src/server/`](src/server) | Database (Drizzle schema), tRPC routers, auth, quote fetching, per-request data loaders |
+| [`src/env.js`](src/env.js) | Validated environment variables |
 
-```text
-src/server/db/schema.ts
-```
+## 🛠️ Development
 
-Schema changes are tracked through normal Git history on that file. This repo
-does not commit generated Drizzle SQL migration files.
+| Command | What it does |
+| --- | --- |
+| `bun run dev` | Development server |
+| `bun run check` | ESLint, TypeScript and Vitest (run before every commit) |
+| `bun run test` | Unit tests only |
+| `bun run build` / `bun run start` | Production build / server |
+| `bun run format:write` | Prettier |
+| `bun run db:push` | Apply the schema to `DATABASE_URL` |
+| `bun run db:studio` | Drizzle Studio |
 
-After changing the schema, apply it with:
+Stack: Next.js 16 (App Router, React 19), tRPC 11, Better Auth (Google), Drizzle ORM on SQLite/libSQL, Tailwind CSS 4 with shadcn/ui, Vitest. See [AGENTS.md](AGENTS.md) for architecture notes and project rules.
 
-```bash
-bun run db:push
-```
+## 📄 License
 
-To inspect the database visually:
-
-```bash
-bun run db:studio
-```
-
-Generated Drizzle migration files are ignored via `.gitignore`.
-
-## Data Model
-
-The app keeps the Better Auth tables required for authentication:
-
-- `user`
-- `account`
-- `session`
-- `verification`
-
-The app-specific finance tables are:
-
-- `finmaxxing_portfolio_assumption`
-- `finmaxxing_goal`
-- `finmaxxing_investment`
-- `finmaxxing_allocation`
-- `finmaxxing_transaction`
-
-## Scripts
-
-```bash
-bun run dev
-```
-
-Start the local development server.
-
-```bash
-bun run build
-```
-
-Build the production app.
-
-```bash
-bun run start
-```
-
-Start the production server after building.
-
-```bash
-bun run typecheck
-```
-
-Run TypeScript checks.
-
-```bash
-bun run check
-```
-
-Run linting and TypeScript checks.
-
-```bash
-bun run format:check
-```
-
-Check formatting.
-
-```bash
-bun run format:write
-```
-
-Format files.
-
-```bash
-bun run db:push
-```
-
-Apply `src/server/db/schema.ts` directly to the configured database.
-
-```bash
-bun run db:studio
-```
-
-Open Drizzle Studio for the configured database.
-
-## Environment Variables
-
-`BETTER_AUTH_URL`
-
-Base URL used by Better Auth. For local development, use
-`http://localhost:3000`.
-
-`BETTER_AUTH_SECRET`
-
-Secret used by Better Auth. Required in production.
-
-`BETTER_AUTH_GOOGLE_CLIENT_ID`
-
-Google OAuth client ID.
-
-`BETTER_AUTH_GOOGLE_CLIENT_SECRET`
-
-Google OAuth client secret.
-
-`DATABASE_URL`
-
-Database connection URL. For local SQLite, use `file:./db.sqlite`.
-
-`DATABASE_AUTH_TOKEN`
-
-Optional libSQL/Turso database auth token. Leave empty for local SQLite.
+[MIT](LICENSE)
