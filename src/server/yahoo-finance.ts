@@ -1,7 +1,17 @@
 import "server-only";
 
+import { unstable_cache } from "next/cache";
 import YahooFinance from "yahoo-finance2";
-import type { Quote, QuoteField } from "yahoo-finance2/modules/quote";
+
+import {
+  deserializeQuote,
+  pickYahooQuote,
+  serializeQuote,
+  yahooTickerCandidates,
+  type InvestmentMarketQuote,
+  type SerializedMarketQuote,
+  type YahooQuoteLike,
+} from "@/lib/quote-sources";
 
 const yahooFinance = new YahooFinance({
   suppressNotices: ["yahooSurvey"],
@@ -15,117 +25,93 @@ const quoteFields = [
   "regularMarketTime",
   "shortName",
   "symbol",
-] satisfies QuoteField[];
+];
 
-export type InvestmentMarketQuote = {
-  currency: string | null;
-  name: string | null;
-  price: number;
-  quoteType: string | null;
-  regularMarketTime: Date | null;
-  source: "yahoo" | "mfapi";
-  sourceSymbol: string;
-};
+const YAHOO_REVALIDATE_SECONDS = 5 * 60;
+const YAHOO_TIMEOUT_MS = 5_000;
 
 export async function getYahooInvestmentMarketQuotes(
   tickerSymbols: string[],
 ): Promise<Map<string, InvestmentMarketQuote>> {
-  const uniqueTickerSymbols = Array.from(
-    new Set(
-      tickerSymbols
-        .map((tickerSymbol) => tickerSymbol.trim())
-        .filter((tickerSymbol) => tickerSymbol.length > 0),
-    ),
+  if (tickerSymbols.length === 0) return new Map();
+
+  const sortedTickers = [...tickerSymbols].sort();
+  const serialized = await getCachedYahooQuotes(sortedTickers);
+
+  return new Map(
+    Object.entries(serialized).map(([ticker, quote]) => [
+      ticker,
+      deserializeQuote(quote),
+    ]),
   );
-
-  const quoteEntries = await Promise.all(
-    uniqueTickerSymbols.map(async (tickerSymbol) => {
-      const quote = await getInvestmentMarketQuote(tickerSymbol);
-      return [tickerSymbol, quote] as const;
-    }),
-  );
-
-  const quotes = new Map<string, InvestmentMarketQuote>();
-
-  for (const [tickerSymbol, quote] of quoteEntries) {
-    if (quote) quotes.set(tickerSymbol, quote);
-  }
-
-  return quotes;
 }
 
-async function getInvestmentMarketQuote(
-  tickerSymbol: string,
-): Promise<InvestmentMarketQuote | null> {
-  for (const candidate of getYahooTickerCandidates(tickerSymbol)) {
-    const quote = await getYahooQuote(candidate);
-    if (!quote) continue;
+/**
+ * One batched Yahoo request for every candidate symbol (TICKER, TICKER.NS,
+ * TICKER.BO) instead of up to three sequential requests per ticker, cached
+ * for five minutes in the Next.js data cache.
+ */
+const getCachedYahooQuotes = unstable_cache(
+  async (tickerSymbols: string[]) => {
+    const candidates = [
+      ...new Set(tickerSymbols.flatMap(yahooTickerCandidates)),
+    ];
+    const rawQuotes = await fetchYahooQuotes(candidates);
+    const bySymbol = new Map<string, YahooQuoteLike>();
 
-    const price =
-      typeof quote.regularMarketPrice === "number"
-        ? quote.regularMarketPrice
-        : null;
+    for (const quote of rawQuotes) {
+      if (typeof quote.symbol === "string") {
+        bySymbol.set(quote.symbol.toUpperCase(), quote);
+      }
+    }
 
-    if (price === null || price <= 0) continue;
+    const result: Record<string, SerializedMarketQuote> = {};
+    for (const ticker of tickerSymbols) {
+      const quote = pickYahooQuote(ticker, bySymbol);
+      if (quote) result[ticker] = serializeQuote(quote);
+    }
 
-    return {
-      currency:
-        typeof quote.currency === "string" && quote.currency.length > 0
-          ? quote.currency
-          : null,
-      name: getQuoteName(quote),
-      price,
-      quoteType:
-        typeof quote.quoteType === "string" && quote.quoteType.length > 0
-          ? quote.quoteType
-          : null,
-      regularMarketTime:
-        quote.regularMarketTime instanceof Date
-          ? quote.regularMarketTime
-          : null,
-      source: "yahoo",
-      sourceSymbol:
-        typeof quote.symbol === "string" && quote.symbol.length > 0
-          ? quote.symbol
-          : candidate,
-    };
-  }
+    return result;
+  },
+  ["yahoo-quotes-v1"],
+  { revalidate: YAHOO_REVALIDATE_SECONDS, tags: ["market-quotes"] },
+);
 
-  return null;
-}
+async function fetchYahooQuotes(symbols: string[]): Promise<YahooQuoteLike[]> {
+  if (symbols.length === 0) return [];
 
-async function getYahooQuote(tickerSymbol: string) {
   try {
-    return (await yahooFinance.quote(tickerSymbol, {
-      fields: quoteFields,
-    })) as Partial<Quote> | undefined;
+    const request = yahooFinance.quote(
+      symbols,
+      { fields: quoteFields, return: "array" },
+      {
+        fetchOptions: { signal: AbortSignal.timeout(YAHOO_TIMEOUT_MS) },
+        validateResult: false,
+      },
+    ) as Promise<unknown>;
+    const result = await withTimeout(request, YAHOO_TIMEOUT_MS + 1_000);
+
+    return Array.isArray(result) ? (result as YahooQuoteLike[]) : [];
   } catch {
-    return undefined;
+    return [];
   }
 }
 
-function getYahooTickerCandidates(tickerSymbol: string) {
-  const normalizedTickerSymbol = tickerSymbol.trim().toUpperCase();
-  const candidates = [normalizedTickerSymbol];
-
-  if (!normalizedTickerSymbol.includes(".")) {
-    candidates.push(
-      `${normalizedTickerSymbol}.NS`,
-      `${normalizedTickerSymbol}.BO`,
+function withTimeout<T>(promise: Promise<T>, ms: number) {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error(`Timed out after ${ms}ms`)),
+      ms,
     );
-  }
-
-  return Array.from(new Set(candidates));
-}
-
-function getQuoteName(quote: Partial<Quote>) {
-  if (typeof quote.longName === "string" && quote.longName.length > 0) {
-    return quote.longName;
-  }
-
-  if (typeof quote.shortName === "string" && quote.shortName.length > 0) {
-    return quote.shortName;
-  }
-
-  return null;
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error instanceof Error ? error : new Error(String(error)));
+      },
+    );
+  });
 }

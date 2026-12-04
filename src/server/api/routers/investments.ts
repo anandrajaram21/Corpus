@@ -217,28 +217,31 @@ export const investmentsRouter = createTRPCRouter({
     const marketQuotes = await getInvestmentMarketQuotes(userInvestments);
 
     const now = new Date();
-    let updated = 0;
-
-    for (const investment of userInvestments) {
+    const updates = userInvestments.flatMap((investment) => {
       const marketQuote = marketQuotes.get(investment.tickerSymbol.trim());
-      if (!marketQuote) continue;
+      if (!marketQuote) return [];
 
-      await ctx.db
-        .update(investments)
-        .set({
-          currentNav: marketQuote.price,
-          navUpdatedAt: marketQuote.regularMarketTime ?? now,
-          updatedAt: now,
-        })
-        .where(
-          and(
-            eq(investments.id, investment.id),
-            eq(investments.userId, ctx.session.user.id),
+      return [
+        ctx.db
+          .update(investments)
+          .set({
+            currentNav: marketQuote.price,
+            navUpdatedAt: marketQuote.regularMarketTime ?? now,
+            updatedAt: now,
+          })
+          .where(
+            and(
+              eq(investments.id, investment.id),
+              eq(investments.userId, ctx.session.user.id),
+            ),
           ),
-        );
+      ];
+    });
+    const [firstUpdate, ...otherUpdates] = updates;
 
-      updated += 1;
-    }
+    // One round trip for all updates instead of one per investment.
+    if (firstUpdate) await ctx.db.batch([firstUpdate, ...otherUpdates]);
+    const updated = updates.length;
 
     return {
       skipped: userInvestments.length - updated,

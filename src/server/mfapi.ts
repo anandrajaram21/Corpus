@@ -1,42 +1,28 @@
 import "server-only";
 
-import type { InvestmentMarketQuote } from "@/server/yahoo-finance";
+import {
+  parseMfapiLatest,
+  type InvestmentMarketQuote,
+  type MfapiLatestResponse,
+} from "@/lib/quote-sources";
 
 const mfapiBaseUrl = "https://api.mfapi.in";
-
-type MfapiLatestResponse = {
-  data?: {
-    date?: unknown;
-    nav?: unknown;
-  }[];
-  meta?: {
-    scheme_code?: unknown;
-    scheme_name?: unknown;
-  };
-  status?: unknown;
-};
+/** NAVs are published once a day; 30 minutes keeps pages fast and fresh. */
+const MFAPI_REVALIDATE_SECONDS = 30 * 60;
+const MFAPI_TIMEOUT_MS = 4_000;
 
 export async function getMfapiInvestmentMarketQuotes(
   schemeCodes: string[],
 ): Promise<Map<string, InvestmentMarketQuote>> {
-  const uniqueSchemeCodes = Array.from(
-    new Set(
-      schemeCodes
-        .map((schemeCode) => schemeCode.trim())
-        .filter((schemeCode) => schemeCode.length > 0),
+  const entries = await Promise.all(
+    schemeCodes.map(
+      async (schemeCode) =>
+        [schemeCode, await getMfapiLatestQuote(schemeCode)] as const,
     ),
   );
 
-  const quoteEntries = await Promise.all(
-    uniqueSchemeCodes.map(async (schemeCode) => {
-      const quote = await getMfapiLatestQuote(schemeCode);
-      return [schemeCode, quote] as const;
-    }),
-  );
-
   const quotes = new Map<string, InvestmentMarketQuote>();
-
-  for (const [schemeCode, quote] of quoteEntries) {
+  for (const [schemeCode, quote] of entries) {
     if (quote) quotes.set(schemeCode, quote);
   }
 
@@ -47,47 +33,27 @@ async function getMfapiLatestQuote(
   schemeCode: string,
 ): Promise<InvestmentMarketQuote | null> {
   try {
+    // Cached in the Next.js data cache (shared across requests and, on
+    // Vercel, across function instances) and bounded by a timeout so a slow
+    // upstream cannot stall page rendering.
     const response = await fetch(
       `${mfapiBaseUrl}/mf/${encodeURIComponent(schemeCode)}/latest`,
-      { cache: "no-store" },
+      {
+        next: {
+          revalidate: MFAPI_REVALIDATE_SECONDS,
+          tags: ["market-quotes"],
+        },
+        signal: AbortSignal.timeout(MFAPI_TIMEOUT_MS),
+      },
     );
 
     if (!response.ok) return null;
 
-    const payload = (await response.json()) as MfapiLatestResponse;
-    const latestNav = payload.data?.[0];
-    const price =
-      typeof latestNav?.nav === "string" ? Number(latestNav.nav) : null;
-
-    if (price === null || !Number.isFinite(price) || price <= 0) return null;
-
-    return {
-      currency: "INR",
-      name:
-        typeof payload.meta?.scheme_name === "string"
-          ? payload.meta.scheme_name
-          : null,
-      price,
-      quoteType: "MUTUALFUND",
-      regularMarketTime:
-        typeof latestNav?.date === "string"
-          ? parseMfapiDate(latestNav.date)
-          : null,
-      source: "mfapi",
-      sourceSymbol:
-        typeof payload.meta?.scheme_code === "number"
-          ? String(payload.meta.scheme_code)
-          : schemeCode,
-    };
+    return parseMfapiLatest(
+      (await response.json()) as MfapiLatestResponse,
+      schemeCode,
+    );
   } catch {
     return null;
   }
-}
-
-function parseMfapiDate(value: string) {
-  const [day, month, year] = value.split("-").map(Number);
-
-  if (!day || !month || !year) return null;
-
-  return new Date(Date.UTC(year, month - 1, day));
 }

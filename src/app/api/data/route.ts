@@ -2,8 +2,10 @@ import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { z, ZodError } from "zod";
 
-import { exportFinanceBackup, importFinanceBackup } from "@/server/data-backup";
+import { backupFilename } from "@/lib/backup";
 import { auth } from "@/server/better-auth";
+import { db } from "@/server/db";
+import { exportFinanceBackup, importFinanceBackup } from "@/server/data-backup";
 
 export async function GET(request: Request) {
   const session = await auth.api.getSession({ headers: request.headers });
@@ -11,12 +13,12 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const backup = await exportFinanceBackup(session.user.id);
-  const exportedOn = backup.exportedAt.slice(0, 10);
+  const backup = await exportFinanceBackup(db, session.user.id);
 
   return new NextResponse(JSON.stringify(backup, null, 2), {
     headers: {
-      "Content-Disposition": `attachment; filename="finmaxxing-backup-${exportedOn}.json"`,
+      "Cache-Control": "no-store",
+      "Content-Disposition": `attachment; filename="${backupFilename(backup.exportedAt)}"`,
       "Content-Type": "application/json; charset=utf-8",
     },
   });
@@ -30,21 +32,16 @@ export async function POST(request: Request) {
 
   try {
     const payload: unknown = await request.json();
-    const result = await importFinanceBackup(session.user.id, payload);
+    const result = await importFinanceBackup(db, session.user.id, payload);
 
-    revalidatePath("/dashboard");
-    revalidatePath("/goals");
-    revalidatePath("/investments");
-    revalidatePath("/transactions");
-    revalidatePath("/allocations");
-    revalidatePath("/assumptions");
+    revalidatePath("/", "layout");
 
     return NextResponse.json(result);
   } catch (error) {
     if (error instanceof ZodError) {
       return NextResponse.json(
         {
-          error: "The selected file is not a valid Finmaxxing backup.",
+          error: "The selected file is not a valid Corpus backup.",
           issues: z.flattenError(error),
         },
         { status: 400 },

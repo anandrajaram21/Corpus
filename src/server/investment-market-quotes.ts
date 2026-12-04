@@ -1,32 +1,26 @@
 import "server-only";
 
-import type { InvestmentType } from "@/lib/investments";
-import { getMfapiInvestmentMarketQuotes } from "@/server/mfapi";
 import {
-  getYahooInvestmentMarketQuotes,
+  splitQuoteRequests,
   type InvestmentMarketQuote,
-} from "@/server/yahoo-finance";
-
-type InvestmentQuoteInput = {
-  investmentType: InvestmentType;
-  tickerSymbol: string;
-};
+  type QuoteRequest,
+} from "@/lib/quote-sources";
+import { getMfapiInvestmentMarketQuotes } from "@/server/mfapi";
+import { getYahooInvestmentMarketQuotes } from "@/server/yahoo-finance";
 
 export type { InvestmentMarketQuote };
 
+/** Live quotes keyed by trimmed ticker / scheme code. Never throws. */
 export async function getInvestmentMarketQuotes(
-  investments: InvestmentQuoteInput[],
+  investments: QuoteRequest[],
 ): Promise<Map<string, InvestmentMarketQuote>> {
-  const stockTickers = investments
-    .filter((investment) => investment.investmentType === "stock")
-    .map((investment) => investment.tickerSymbol);
-  const mutualFundSchemeCodes = investments
-    .filter((investment) => investment.investmentType === "mutual_fund")
-    .map((investment) => investment.tickerSymbol);
+  const { mfapiSchemeCodes, yahooTickers } = splitQuoteRequests(investments);
 
   const [stockQuotes, mutualFundQuotes] = await Promise.all([
-    getYahooInvestmentMarketQuotes(stockTickers),
-    getMfapiInvestmentMarketQuotes(mutualFundSchemeCodes),
+    getYahooInvestmentMarketQuotes(yahooTickers).catch(
+      () => new Map<string, InvestmentMarketQuote>(),
+    ),
+    getMfapiInvestmentMarketQuotes(mfapiSchemeCodes),
   ]);
 
   return new Map([...stockQuotes, ...mutualFundQuotes]);
